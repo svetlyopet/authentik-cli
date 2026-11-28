@@ -13,6 +13,7 @@ import (
 	"github.com/svetlyopet/authentik-cli/internal/ak"
 	"github.com/svetlyopet/authentik-cli/internal/ak/authentik"
 	"github.com/svetlyopet/authentik-cli/internal/constants"
+	"github.com/svetlyopet/authentik-cli/internal/version"
 )
 
 var cfgFile string
@@ -40,6 +41,10 @@ func addSubcommands() {
 	rootCmd.AddCommand(d.DeleteCmd())
 	rootCmd.AddCommand(g.GetCmd())
 	rootCmd.AddCommand(u.UpdateCmd())
+	rootCmd.AddCommand(versionCmd())
+
+	rootCmd.Version = version.Version
+	rootCmd.SetVersionTemplate(version.String() + "\n")
 }
 
 func loadConfig() {
