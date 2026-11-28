@@ -79,6 +79,9 @@ govulncheck: ## Vulnerability detection using govulncheck
 test: ## Runs unit tests
 	@go test -v -covermode=atomic ./...
 
+test-scripts: ## Runs shell script tests
+	@bash scripts/version_test.sh
+
 e2e-local: ## Run e2e tests locally
 	@$(PWD)/ci/integration_tests/ak_bootstrap.sh create
 	@$(PWD)/ci/integration_tests/ak_run_e2e.sh
@@ -113,7 +116,7 @@ endef
 
 # this creates a target for each go dependency to be referenced in other targets
 $(foreach dep, $(GO_DEPENDENCIES), $(eval $(call make-go-dependency, $(dep))))
-ci: lint-reports test-reports govulncheck ## Executes vulnerability scan, lint, test and generates reports
+ci: lint-reports test-reports test-scripts govulncheck ## Executes vulnerability scan, lint, test and generates reports
 
 help: ## Shows the help
 	@echo 'Usage: make <OPTIONS> ... <TARGETS>'
