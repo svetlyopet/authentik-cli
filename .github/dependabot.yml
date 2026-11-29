@@ -6,10 +6,10 @@ updates:
     directory: /
     schedule:
       interval: daily
-    # Wait a few days after an SDK is published, so broken or pulled versions
-    # are skipped. Authentik often follows a release with a quick patch.
+    # Wait a week after an SDK is published, so broken or pulled versions are
+    # skipped. Authentik often follows a release with a quick patch.
     cooldown:
-      default-days: 3
+      default-days: 7
     allow:
       - dependency-name: goauthentik.io/api/v3
     commit-message:

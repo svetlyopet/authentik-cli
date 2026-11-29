@@ -50,7 +50,8 @@ derived by `scripts/version.sh`; see the comment at its top. Releases are made o
 from `main` by the `authentik-cli-release` workflow, which also creates the tag.
 **Never push release tags by hand.**
 
-- **New Authentik version:** Dependabot opens a PR bumping the SDK. CI runs the
+- **New Authentik version:** Dependabot opens a PR bumping the SDK, 7 days after
+  the SDK is published (cooldown). CI runs the
   unit and e2e tests against the matching Authentik server. Merging the PR releases
   `<authentik>-1`. If the PR fails the *Verify Authentik release exists* step with
   "Authentik has no release", the SDK has no matching Authentik release: close the
