@@ -101,7 +101,7 @@ e2e-local: ## Run e2e tests locally
 	@$(PWD)/ci/integration_tests/ak_run_e2e.sh
 
 e2e-ci: ## Run e2e tests in CI
-	@AK_BOOTSTRAP_CI=true AK_BOOTSTRAP_WAIT=90 $(PWD)/ci/integration_tests/ak_bootstrap.sh create
+	@AK_BOOTSTRAP_CI=true AK_BOOTSTRAP_WAIT=0 $(PWD)/ci/integration_tests/ak_bootstrap.sh create
 	@$(PWD)/ci/integration_tests/ak_run_e2e.sh
 
 e2e-cleanup: # Cleanup e2e environement
