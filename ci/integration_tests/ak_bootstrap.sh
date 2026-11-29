@@ -2,7 +2,10 @@
 
 set -eo pipefail
 
-: ${AUTHENTIK_TAG:="2026.8.5"}
+# Default to the Authentik version of the SDK pinned in go.mod.
+if [ -z "${AUTHENTIK_TAG:-}" ]; then
+  AUTHENTIK_TAG=$("$(dirname "$0")/../../scripts/version.sh" authentik)
+fi
 : ${AUTHENTIK_URL:="http://localhost:9000"}
 : ${AK_BOOTSTRAP_CI:="false"}
 : ${AK_BOOTSTRAP_WAIT:="10"}

@@ -1,38 +1,128 @@
 name: authentik-cli-release
 
+# Releases are versioned v<authentik>-<N>, where <authentik> is the Authentik
+# version of the SDK pinned in go.mod (see scripts/version.sh).
+#   - A push to main that changes the SDK version releases <authentik>-1.
+#   - Running this workflow manually releases the next <authentik>-<N>.
+# Tags are created by this workflow; never push release tags by hand.
+
 on:
   push:
-    tags:
-      - 'v*.*.*'  # Run when pushing a version tag like v1.0.0
+    branches: [ "main" ]
+    paths: [ "go.mod" ]
+  workflow_dispatch: {}
 
+# Read-only by default; only the release job can push tags and publish.
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  build-and-release:
+  plan:
     runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+      version: ${{ steps.plan.outputs.version }}
+      authentik: ${{ steps.plan.outputs.authentik }}
+      sdk: ${{ steps.plan.outputs.sdk }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Plan release
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Releases are only made from main (got $GITHUB_REF)."
+            exit 1
+          fi
+
+          release=true
+          if [ "$EVENT_NAME" = "push" ]; then
+            if ! scripts/version.sh changed "$BEFORE_SHA"; then
+              release=false
+              echo "No new Authentik SDK version to release (SDK unchanged, or this commit is already released)." | tee -a "$GITHUB_STEP_SUMMARY"
+            fi
+          elif git tag --points-at HEAD | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$'; then
+            echo "::error::HEAD is already released as $(git tag --points-at HEAD | tr '\n' ' '); nothing new to release."
+            exit 1
+          fi
+
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          if [ "$release" != "true" ]; then
+            exit 0
+          fi
+
+          scripts/version.sh verify
+          version="$(scripts/version.sh next)"
+          authentik="$(scripts/version.sh authentik)"
+          sdk="$(scripts/version.sh sdk)"
+          {
+            echo "version=$version"
+            echo "authentik=$authentik"
+            echo "sdk=$sdk"
+          } >> "$GITHUB_OUTPUT"
+          echo "Releasing **v$version** for Authentik $authentik (goauthentik.io/api/v3 $sdk)." >> "$GITHUB_STEP_SUMMARY"
+
+  test:
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    uses: ./.github/workflows/ci-main.yml
+
+  release:
+    needs: [ plan, test ]
+    if: needs.plan.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
-            go-version-file: "go.mod"
-
-      - name: Extract version tag
-        id: vars
-        run: |
-          echo "version=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
-          echo "tag=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
+          go-version-file: "go.mod"
 
       - name: Build release binaries
-        run: make release VERSION=${{ steps.vars.outputs.version }}
+        run: make release VERSION="$VERSION"
 
-      - name: Upload release assets
-        uses: softprops/action-gh-release@v2
+      # Pushing fails if the tag already exists, so a rerun never overwrites a release.
+      - name: Create release tag
+        id: tag
+        run: |
+          git tag "v$VERSION" "$GITHUB_SHA"
+          git push origin "refs/tags/v$VERSION"
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
-          tag_name: ${{ steps.vars.outputs.tag }}
+          tag_name: v${{ needs.plan.outputs.version }}
+          name: authentik-cli ${{ needs.plan.outputs.version }}
+          body: |
+            Built for Authentik `${{ needs.plan.outputs.authentik }}` (`goauthentik.io/api/v3 ${{ needs.plan.outputs.sdk }}`).
+          prerelease: false
+          make_latest: true
+          generate_release_notes: true
           files: dist/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # The tag exists but the release doesn't: reruns are blocked until it is deleted.
+      - name: Explain orphaned tag
+        if: failure() && steps.tag.outcome == 'success'
+        run: |
+          echo "::error::Tag v$VERSION was pushed but publishing the release failed. Delete the tag with 'git push origin :refs/tags/v$VERSION', then run this workflow again (see DEVELOPMENT.md, Releasing)."

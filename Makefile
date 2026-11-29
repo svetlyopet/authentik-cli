@@ -9,6 +9,15 @@ DIST_DIR=dist
 PLATFORMS=linux darwin
 ARCHS=amd64 arm64
 
+# Build information embedded into the binary, see internal/version.
+AUTHENTIK_VERSION ?= $(shell scripts/version.sh authentik)
+COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
+VERSION_PKG := github.com/svetlyopet/authentik-cli/internal/version
+LDFLAGS = -s -w \
+	-X $(VERSION_PKG).Version=$(or $(VERSION),dev) \
+	-X $(VERSION_PKG).Authentik=$(AUTHENTIK_VERSION) \
+	-X $(VERSION_PKG).Commit=$(COMMIT)
+
 
 out:
 	@mkdir -p $(OUT_DIR)
@@ -37,7 +46,7 @@ build: $(OUT_DIR)/bin ## Builds the binary
 
 .PHONY: $(OUT_DIR)/bin
 $(OUT_DIR)/bin:
-	@mkdir -p "$(@)" && go build -ldflags="-w -s" -o "$(@)" ./...
+	@mkdir -p "$(@)" && go build -ldflags="$(LDFLAGS)" -o "$(@)" ./...
 
 dist:
 	@mkdir -p $(DIST_DIR)
@@ -49,13 +58,18 @@ release: dist ## Build release binaries
 		echo "Exiting..."; \
 		exit 1; \
 	fi;
+	@if ! [[ "$(VERSION)" =~ ^$(subst .,\.,$(AUTHENTIK_VERSION))-[1-9][0-9]*$$ ]]; then \
+		echo "Release version $(VERSION) does not match the Authentik SDK version in go.mod."; \
+		echo "Expected $(AUTHENTIK_VERSION)-<N>, see scripts/version.sh next."; \
+		exit 1; \
+	fi;
 	@cd $(DIST_DIR); \
 	for GOOS in $(PLATFORMS); do \
 		for GOARCH in $(ARCHS); do \
 			RELEASE_BIN=$(BINARY_NAME)-$$GOOS-$$GOARCH-$$VERSION; \
 			RELEASE_TAR_GZ=$$RELEASE_BIN.tar.gz; \
 			echo "Building $$RELEASE_BIN..."; \
-			GOOS=$$GOOS GOARCH=$$GOARCH go build -ldflags="-s -w" -o $$RELEASE_BIN ../.; \
+			GOOS=$$GOOS GOARCH=$$GOARCH go build -ldflags="$(LDFLAGS)" -o $$RELEASE_BIN ../.; \
 			echo "Compressing into $$RELEASE_TAR_GZ file..."; \
 			tar -czf $$RELEASE_TAR_GZ $$RELEASE_BIN; \
 			rm -f $$RELEASE_BIN; \
@@ -78,6 +92,9 @@ govulncheck: ## Vulnerability detection using govulncheck
 
 test: ## Runs unit tests
 	@go test -v -covermode=atomic ./...
+
+test-scripts: ## Runs shell script tests
+	@bash scripts/version_test.sh
 
 e2e-local: ## Run e2e tests locally
 	@$(PWD)/ci/integration_tests/ak_bootstrap.sh create
@@ -113,7 +130,7 @@ endef
 
 # this creates a target for each go dependency to be referenced in other targets
 $(foreach dep, $(GO_DEPENDENCIES), $(eval $(call make-go-dependency, $(dep))))
-ci: lint-reports test-reports govulncheck ## Executes vulnerability scan, lint, test and generates reports
+ci: lint-reports test-reports test-scripts govulncheck ## Executes vulnerability scan, lint, test and generates reports
 
 help: ## Shows the help
 	@echo 'Usage: make <OPTIONS> ... <TARGETS>'

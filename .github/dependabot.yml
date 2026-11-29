@@ -1,0 +1,28 @@
+# Proposes Authentik SDK bumps. Merging one releases authentik-cli for the new
+# Authentik version (see .github/workflows/release.yml).
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: daily
+    # Wait a week after an SDK is published, so broken or pulled versions are
+    # skipped. Authentik often follows a release with a quick patch.
+    cooldown:
+      default-days: 7
+    allow:
+      - dependency-name: goauthentik.io/api/v3
+    commit-message:
+      prefix: "chore(deps)"
+    labels:
+      - authentik-sdk
+
+  # Keeps the SHA-pinned actions in .github/workflows up to date.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "chore(ci)"

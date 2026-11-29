@@ -13,6 +13,44 @@ A lightweight command-line interface (CLI) tool written in Go to interact with t
 
 ---
 
+## 🏷 Versioning & compatibility
+
+authentik-cli is built on the official Authentik Go SDK, which is generated for
+one specific Authentik version. Releases are named after that version:
+
+```
+v<authentik version>-<N>      e.g. v2026.8.5-1, v2026.8.5-2
+```
+
+- `2026.8.5` is the Authentik version the release was built and tested against.
+- `-N` counts the CLI releases for that Authentik version (bug fixes, new
+  commands). Higher is newer.
+
+**Picking a release:** use the highest CLI release for your Authentik `YYYY.M`
+line whose patch is less than or equal to your server's patch, and the highest
+`-N` of it. For example, with Authentik `2026.8.6` and releases for `2026.8.5`
+and `2026.8.7`, use the newest `2026.8.5-N`.
+
+Not every Authentik patch gets a CLI release, and only the current Authentik
+release line receives new releases; releases for older lines stay available on
+the [Releases page](https://github.com/svetlyopet/authentik-cli/releases).
+
+Check which version you have:
+
+```bash
+authentik-cli version
+# authentik-cli 2026.8.5-1 (Authentik 2026.8.5, commit abc1234)
+```
+
+### Installation
+
+Download the archive for your OS and architecture from the
+[Releases page](https://github.com/svetlyopet/authentik-cli/releases) and verify it
+against `authentik-cli-checksums.txt`. `go install
+github.com/svetlyopet/authentik-cli@main` also works, but builds unreleased code.
+
+---
+
 ## 🔧 Configuration
 
 `authentik-cli` reads its target instance and credentials from a config file.
@@ -93,6 +131,7 @@ remove them.
 | `get`     | `tenant`, `user`, `group`, `app`  | Get details for resources   |
 | `update`  | `user`, `group`, `app`            | Partially update resources  |
 | `delete`  | `tenant`, `user`, `group`, `app`  | Delete resources            |
+| `version` |                                   | Show CLI and Authentik versions |
 
 Run `authentik-cli [command] --help` to see all flags and options.
 

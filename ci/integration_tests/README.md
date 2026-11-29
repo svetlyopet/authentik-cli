@@ -5,7 +5,8 @@ Creates Postgres and Authentik deployments with Docker compose.
 ./ci/integration_tests/ak_bootstrap.sh create
 ```
 
-You can use an environment variable to specify the Authentik version
+The Authentik version defaults to the one matching the SDK pinned in `go.mod`
+(see `scripts/version.sh authentik`). You can override it with an environment variable
 ```bash
 AUTHENTIK_TAG=2026.8.5 ./ci/integration_tests/ak_bootstrap.sh create
 ```
