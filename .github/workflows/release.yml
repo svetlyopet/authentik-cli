@@ -79,6 +79,8 @@ jobs:
     needs: plan
     if: needs.plan.outputs.release == 'true'
     uses: ./.github/workflows/ci-main.yml
+    with:
+      e2e: true
 
   release:
     needs: [ plan, test ]

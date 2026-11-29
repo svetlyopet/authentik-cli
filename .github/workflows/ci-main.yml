@@ -1,15 +1,37 @@
 name: authentik-cli-ci-main
 
+# When the e2e tests run (they start an Authentik server, so they are slow):
+#   - pull requests: only when the change can affect the CLI (see the changes job),
+#     and not while the PR is a draft. Marking a PR ready runs them.
+#   - release.yml: always, before releasing (it calls this workflow with e2e: true).
+#   - weekly schedule and manual runs: always, to catch drift outside the repo.
+#   - pushes to main: never. main requires PRs to be up to date before merging,
+#     so the PR already tested exactly what lands on main.
+
 on:
   push:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+    types: [ opened, synchronize, reopened, ready_for_review ]
+  schedule:
+    - cron: "17 3 * * 1"
   workflow_dispatch: {}
-  workflow_call: {}
+  workflow_call:
+    inputs:
+      e2e:
+        description: Run the e2e tests.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+
+# A new push to a PR cancels the PR's older run. Other runs never share a group,
+# so they are never cancelled or replaced.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test-ci:
@@ -25,7 +47,59 @@ jobs:
     - name: Run ci tests
       run: make ci
 
+  # Decides whether test-e2e runs. It is a required check: if it fails, test-e2e
+  # is skipped, and a skipped check would otherwise count as passing.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      e2e: ${{ steps.filter.outputs.e2e }}
+    steps:
+    # A PR is checked out as a merge commit whose first parent is the base branch,
+    # so HEAD^1..HEAD is the PR's change.
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      with:
+        fetch-depth: 2
+
+    - name: Decide whether to run e2e tests
+      id: filter
+      env:
+        EVENT_NAME: ${{ github.event_name }}
+        E2E_INPUT: ${{ inputs.e2e }}
+      run: |
+        set -euo pipefail
+
+        if [ "$E2E_INPUT" = "true" ]; then
+          e2e=true; reason="requested by the calling workflow"
+        else
+          case "$EVENT_NAME" in
+            pull_request)
+              if git diff --name-only HEAD^1 HEAD | grep -Eq \
+                  -e '\.go$' \
+                  -e '^go\.(mod|sum)$' \
+                  -e '^Makefile$' \
+                  -e '^ci/integration_tests/' \
+                  -e '^scripts/version\.sh$' \
+                  -e '^\.github/workflows/ci-main\.yml$'; then
+                e2e=true; reason="the PR changes files the e2e tests depend on"
+              else
+                e2e=false; reason="the PR changes no files the e2e tests depend on"
+              fi
+              ;;
+            push)
+              e2e=false; reason="pushes to main were already tested in their PR"
+              ;;
+            *)
+              e2e=true; reason="$EVENT_NAME run"
+              ;;
+          esac
+        fi
+
+        echo "e2e=$e2e" >> "$GITHUB_OUTPUT"
+        echo "Run e2e tests: **$e2e** ($reason)." | tee -a "$GITHUB_STEP_SUMMARY"
+
   test-e2e:
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true' && github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

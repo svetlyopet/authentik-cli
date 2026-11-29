@@ -61,5 +61,20 @@ from `main` by the `authentik-cli-release` workflow, which also creates the tag.
 - **Failed release:** run the workflow manually again. If it failed after the tag
   was pushed, delete the tag first (`git push origin :refs/tags/v<version>`).
 
-Recommended: protect `main` and require the `authentik-cli-ci-main` checks, so a
-release can't be built from untested code.
+### CI and merging
+
+`main` is protected by the `protect-main` ruleset: changes land only through PRs,
+merged by squash or rebase, after the `test-ci`, `changes` and `test-e2e` checks
+pass on a branch that is up to date with `main`. When a PR falls behind, use
+*Update branch* → *Update with rebase* (or comment `@dependabot rebase` on
+Dependabot PRs), and CI runs again.
+
+The e2e tests start an Authentik server, so they only run when needed:
+
+- **Pull requests:** only if the PR changes Go code, `go.mod`/`go.sum`, the
+  `Makefile`, `ci/integration_tests/`, `scripts/version.sh` or `ci-main.yml`, and
+  not while the PR is a draft. The `changes` job's summary says why it ran or not.
+- **Releases:** always, before anything is published.
+- **Weekly** (Mondays) and on manual runs of *authentik-cli-ci-main*: always, to
+  catch changes outside the repo, such as a moved Docker image tag.
+- **Pushes to `main`:** never, because the PR already tested the same code.
