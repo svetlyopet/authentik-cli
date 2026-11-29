@@ -58,11 +58,9 @@ func readCfgFile() {
 	if cfgFile != "" {
 		// Use config file from the flag.
 		viper.SetConfigFile(cfgFile)
-	} else {
-		homeDir, err := os.UserHomeDir()
-		cobra.CheckErr(err)
-
-		// Search config in home directory
+	} else if homeDir, err := os.UserHomeDir(); err == nil {
+		// Search config in home directory. Without a home directory there is no
+		// default config; commands that need one fail later with a clear error.
 		viper.AddConfigPath(homeDir)
 		viper.SetConfigType("yaml")
 		viper.SetConfigName(constants.CfgFilename)
