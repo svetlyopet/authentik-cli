@@ -1,6 +1,7 @@
 ### Setup environment for e2e tests
 
-See the [README for running Authentik locally](./ci/integration_tests/README.md)
+See the [README for running Authentik locally](./ci/integration_tests/README.md),
+which also covers running single suites and adding one.
 
 ### Setup git hooks
 
