@@ -129,7 +129,7 @@ case "${1:-}" in
   verify) cmd_verify ;;
   changed) shift; cmd_changed "$@" ;;
   *)
-    sed -n '2,/^set -euo/{/^#/s/^# \{0,1\}//p}' "${BASH_SOURCE[0]}" >&2
+    awk 'NR > 1 && /^set -euo/ { exit } NR > 1 && /^#/ { sub(/^# ?/, ""); print }' "${BASH_SOURCE[0]}" >&2
     exit 2
     ;;
 esac

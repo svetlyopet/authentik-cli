@@ -70,6 +70,7 @@ new_repo() {
   git commit -qm init
 }
 
+# write_gomod <sdk-version> [cobra-version]: writes go.mod in the current directory.
 write_gomod() {
   cat >go.mod <<EOF
 module example.com/test
@@ -77,7 +78,7 @@ module example.com/test
 go 1.27.4
 
 require (
-	github.com/spf13/cobra v1.10.2
+	github.com/spf13/cobra ${2:-v1.10.2}
 	goauthentik.io/api/v3 $1
 )
 EOF
@@ -137,7 +138,7 @@ git tag v2026.8.6-1
 assert_fails "changed when HEAD is already released (re-run)" env GO_MOD=go.mod "$SCRIPT" changed HEAD~1
 git tag -d v2026.8.6-1 >/dev/null
 
-sed -i 's/cobra v1.10.2/cobra v1.10.3/' go.mod
+write_gomod v3.2026080.6 v1.10.3
 git commit -qam "bump other dep"
 assert_fails "changed after unrelated go.mod change" env GO_MOD=go.mod "$SCRIPT" changed HEAD~1
 
@@ -145,6 +146,10 @@ zero=0000000000000000000000000000000000000000
 assert_ok "changed with unknown rev and no release tag" env GO_MOD=go.mod "$SCRIPT" changed "$zero"
 git tag v2026.8.6-1
 assert_fails "changed with unknown rev and existing release tag" env GO_MOD=go.mod "$SCRIPT" changed "$zero"
+
+# ---- usage -----------------------------------------------------------------
+
+assert_fails_with "usage is printed for unknown commands" "Usage: scripts/version.sh <command>" "$SCRIPT" bogus
 
 # ----------------------------------------------------------------------------
 
