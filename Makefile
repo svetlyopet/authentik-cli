@@ -96,13 +96,16 @@ test: ## Runs unit tests
 test-scripts: ## Runs shell script tests
 	@bash scripts/version_test.sh
 
-e2e-local: ## Run e2e tests locally
+# Space-separated e2e suites to run, e.g. SUITES="user app". Empty runs all.
+SUITES ?=
+
+e2e-local: ## Run e2e tests locally (SUITES="user app" runs only those)
 	@$(PWD)/ci/integration_tests/ak_bootstrap.sh create
-	@$(PWD)/ci/integration_tests/ak_run_e2e.sh
+	@$(PWD)/ci/integration_tests/ak_run_e2e.sh $(SUITES)
 
 e2e-ci: ## Run e2e tests in CI
 	@AK_BOOTSTRAP_CI=true AK_BOOTSTRAP_WAIT=0 $(PWD)/ci/integration_tests/ak_bootstrap.sh create
-	@$(PWD)/ci/integration_tests/ak_run_e2e.sh
+	@$(PWD)/ci/integration_tests/ak_run_e2e.sh $(SUITES)
 
 e2e-cleanup: # Cleanup e2e environement
 	@$(PWD)/ci/integration_tests/ak_bootstrap.sh destroy
