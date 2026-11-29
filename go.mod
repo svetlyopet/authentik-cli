@@ -7,7 +7,7 @@ require (
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/viper v1.20.1
 	go.uber.org/mock v0.5.2
-	goauthentik.io/api/v3 v3.2026080.5
+	goauthentik.io/api/v3 v3.2026080.6
 	golang.org/x/vuln v1.9.0
 	gopkg.in/yaml.v3 v3.0.1
 )
