@@ -1,0 +1,12 @@
+# Proposes Authentik SDK bumps. Merging one releases authentik-cli for the new
+# Authentik version (see .github/workflows/release.yml).
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: daily
+    allow:
+      - dependency-name: goauthentik.io/api/v3
+    commit-message:
+      prefix: "chore(deps)"
