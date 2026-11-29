@@ -52,8 +52,9 @@ from `main` by the `authentik-cli-release` workflow, which also creates the tag.
 
 - **New Authentik version:** Dependabot opens a PR bumping the SDK. CI runs the
   unit and e2e tests against the matching Authentik server. Merging the PR releases
-  `<authentik>-1`. If the PR fails the *Verify Authentik release exists* step, the
-  SDK has no matching Authentik release: close the PR.
+  `<authentik>-1`. If the PR fails the *Verify Authentik release exists* step with
+  "Authentik has no release", the SDK has no matching Authentik release: close the
+  PR. If it says "could not check", the GitHub API was unreachable: re-run the job.
 - **CLI-only changes:** Actions → *authentik-cli-release* → *Run workflow* on `main`
   releases the next `<authentik>-<N>`.
 - **Failed release:** run the workflow manually again. If it failed after the tag

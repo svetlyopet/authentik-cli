@@ -10,11 +10,13 @@
 #   next           print the next release version, e.g. 2026.8.5-3 (needs git tags)
 #   verify         exit 0 only if Authentik released the derived version
 #   changed <rev>  exit 0 if the SDK in <rev>:go.mod differs from the current one;
-#                  if <rev> is unreadable, exit 0 only when no release tag exists yet
+#                  if <rev> is unreadable, exit 0 only when no release tag exists yet;
+#                  always exit 1 if HEAD is already tagged as a release
 #
 # Environment:
 #   GO_MOD        path to go.mod (default: go.mod next to this script's parent dir)
 #   AK_TAGS_URL   base URL for Authentik tag lookups
+#   AK_CURL_RETRIES  retries for transient lookup failures (default 3)
 #   GITHUB_TOKEN  optional, used for GitHub API requests
 set -euo pipefail
 
@@ -80,30 +82,44 @@ cmd_next() {
 }
 
 cmd_verify() {
-  local sdk ak
+  local sdk ak code rc=0
   sdk="$(sdk_version)"
   ak="$(to_authentik "$sdk")"
-  local args=(-sfL -o /dev/null)
+  local args=(-sSL -f -o /dev/null -w '%{http_code}' --retry "${AK_CURL_RETRIES:-3}")
   if [ -n "${GITHUB_TOKEN:-}" ]; then
     args+=(-H "Authorization: Bearer $GITHUB_TOKEN")
   fi
-  if ! curl "${args[@]}" "$AK_TAGS_URL/$ak"; then
+  code="$(curl "${args[@]}" "$AK_TAGS_URL/$ak" 2>/dev/null)" || rc=$?
+  if [ "$rc" -eq 0 ]; then
+    echo "Authentik $ak is released ($SDK_MODULE $sdk)"
+    return
+  fi
+  # 404 from the GitHub API, or curl exit 37 (file not found) for file:// lookups.
+  if [ "$code" = "404" ] || [ "$rc" -eq 37 ]; then
     die "$SDK_MODULE $sdk maps to Authentik $ak, but Authentik has no release version/$ak"
   fi
-  echo "Authentik $ak is released ($SDK_MODULE $sdk)"
+  die "could not check whether Authentik $ak is released (HTTP $code, curl exit $rc); retry later"
 }
 
 cmd_changed() {
   local rev="${1:-}" current previous
   [ -n "$rev" ] || die "usage: version.sh changed <rev>"
   current="$(sdk_version)"
+  # A re-run of an already released commit must not release it again.
+  local ak tag
+  ak="$(to_authentik "$current")"
+  while IFS= read -r tag; do
+    if [[ "$tag" =~ ^v${ak//./\\.}-[1-9][0-9]*$ ]]; then
+      return 1
+    fi
+  done < <(git tag --points-at HEAD 2>/dev/null)
   if previous="$(git show "$rev:go.mod" 2>/dev/null | sdk_from_stdin)" && git cat-file -e "$rev^{commit}" 2>/dev/null; then
     [ "$previous" != "$current" ]
     return
   fi
   # Unknown revision (e.g. first push or force push): only release if this
   # Authentik version has never been released.
-  [ -z "$(release_numbers "$(to_authentik "$current")")" ]
+  [ -z "$(release_numbers "$ak")" ]
 }
 
 case "${1:-}" in

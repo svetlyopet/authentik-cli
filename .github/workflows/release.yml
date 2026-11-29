@@ -51,7 +51,7 @@ jobs:
           if [ "$EVENT_NAME" = "push" ]; then
             if ! scripts/version.sh changed "$BEFORE_SHA"; then
               release=false
-              echo "go.mod changed but the Authentik SDK version did not; nothing to release." | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "No new Authentik SDK version to release (SDK unchanged, or this commit is already released)." | tee -a "$GITHUB_STEP_SUMMARY"
             fi
           elif git tag --points-at HEAD | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$'; then
             echo "::error::HEAD is already released as $(git tag --points-at HEAD | tr '\n' ' '); nothing new to release."

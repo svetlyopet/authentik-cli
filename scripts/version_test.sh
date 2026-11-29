@@ -34,6 +34,20 @@ assert_ok() {
   if "$@" >/dev/null 2>&1; then pass; else fail "$name: expected success"; fi
 }
 
+# assert_fails_with <name> <stderr-substring> <cmd...>: requires a non-zero exit
+# and a stderr containing the substring.
+assert_fails_with() {
+  local name="$1" want="$2" err
+  shift 2
+  if err="$("$@" 2>&1 >/dev/null)"; then
+    fail "$name: expected failure"
+  elif [[ "$err" != *"$want"* ]]; then
+    fail "$name: expected stderr to contain '$want', got '$err'"
+  else
+    pass
+  fi
+}
+
 # assert_fails <name> <cmd...>: requires a non-zero exit.
 assert_fails() {
   local name="$1"
@@ -110,6 +124,8 @@ tags_dir="$(mktemp -d "$TMP_ROOT/tags.XXXXXX")"
 assert_fails "verify fails when Authentik tag is missing" env GO_MOD=go.mod AK_TAGS_URL="file://$tags_dir" "$SCRIPT" verify
 echo '{}' >"$tags_dir/2026.8.5"
 assert_ok "verify passes when Authentik tag exists" env GO_MOD=go.mod AK_TAGS_URL="file://$tags_dir" "$SCRIPT" verify
+assert_fails_with "verify reports unreachable API as a check failure, not a missing release" \
+  "could not check" env GO_MOD=go.mod AK_TAGS_URL="http://127.0.0.1:9" AK_CURL_RETRIES=0 "$SCRIPT" verify
 
 # ---- changed ---------------------------------------------------------------
 
@@ -117,6 +133,9 @@ new_repo v3.2026080.5
 write_gomod v3.2026080.6
 git commit -qam "bump sdk"
 assert_ok "changed after SDK bump" env GO_MOD=go.mod "$SCRIPT" changed HEAD~1
+git tag v2026.8.6-1
+assert_fails "changed when HEAD is already released (re-run)" env GO_MOD=go.mod "$SCRIPT" changed HEAD~1
+git tag -d v2026.8.6-1 >/dev/null
 
 sed -i 's/cobra v1.10.2/cobra v1.10.3/' go.mod
 git commit -qam "bump other dep"
