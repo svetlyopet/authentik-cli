@@ -76,6 +76,8 @@ func userFixture(pk int, username, name string, extra obj) obj {
 		"uid":                  "uid",
 		"uuid":                 "00000000-0000-0000-0000-000000000000",
 		"password_change_date": "2026-01-01T00:00:00Z",
+		"password_locked":      false,
+		"password_device":      nil,
 		"last_updated":         "2026-01-01T00:00:00Z",
 	}, extra)
 }
